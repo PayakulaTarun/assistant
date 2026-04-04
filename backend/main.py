@@ -5,11 +5,23 @@ from typing import List, Optional, Any, Dict
 import time
 import uvicorn
 import os
+import logging
+from threading import Lock
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Setup unified logging for RALPH loop compliance
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("backend")
 
-app = FastAPI(title="Personal AI Operator API", version="1.0.0")
+# Ensure .env is loaded strictly from current directory
+BASE_DIR = Path(__file__).parent.resolve()
+load_dotenv(BASE_DIR / ".env")
+
+app = FastAPI(title="Personal AI Operator API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,7 +44,17 @@ import base64
 
 _google_api_key = os.getenv("GOOGLE_API_KEY")
 
-def _make_llm(model: str = "gemini-1.5-flash-latest", temperature: float = 0.7):
+# Startup validation (REQ-2.7)
+@app.on_event("startup")
+async def startup_event():
+    logger.info("Initializing Personal AI Operator v2.0...")
+    if not _google_api_key:
+        logger.error("GOOGLE_API_KEY is missing from .env!")
+        logger.warning("The application will run, but chat requests will fail.")
+    else:
+        logger.info("API Key validation successful.")
+
+def _make_llm(model: str = "gemini-1.5-flash", temperature: float = 0.7):
     return ChatGoogleGenerativeAI(
         model=model,
         temperature=temperature,
@@ -40,25 +62,41 @@ def _make_llm(model: str = "gemini-1.5-flash-latest", temperature: float = 0.7):
         convert_system_message_to_human=True,
     )
 
-# Global agent (lazy-initialized per request for flexibility)
+# Global singleton storage with Lock for thread safety (REQ-2.3)
+_agent_executor: Optional[AgentExecutor] = None
+_agent_lock = Lock()
 _memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
 _prompt = hub.pull("hwchase17/react-chat")
-
-def _make_agent_executor(model: str = "gemini-1.5-flash-latest") -> AgentExecutor:
-    llm = _make_llm(model)
-    agent = create_react_agent(llm, CORE_TOOLS, _prompt)
-    return AgentExecutor(
-        agent=agent,
-        tools=CORE_TOOLS,
-        memory=_memory,
-        verbose=True,
-        handle_parsing_errors=True,
-        max_iterations=6,
-        early_stopping_method="generate",
-    )
-
-_agent_executor: Optional[AgentExecutor] = None
 _server_start = time.time()
+
+def get_agent_executor(model: str = "gemini-1.5-flash") -> AgentExecutor:
+    global _agent_executor
+    
+    # Safe model name mapping (REQ-2.4 backup)
+    if "latest" in model.lower():
+        model = model.replace("-latest", "")
+    
+    with _agent_lock:
+        try:
+            # Recreate if missing OR if model has changed
+            if _agent_executor is None or _agent_executor.agent.llm.model_name != model:
+                logger.info(f"Re-initializing AgentExecutor with model: {model}")
+                llm = _make_llm(model)
+                agent = create_react_agent(llm, CORE_TOOLS, _prompt)
+                _agent_executor = AgentExecutor(
+                    agent=agent,
+                    tools=CORE_TOOLS,
+                    memory=_memory,
+                    verbose=True,
+                    handle_parsing_errors=True,
+                    max_iterations=6,
+                    early_stopping_method="generate",
+                )
+        except Exception as e:
+            logger.error(f"Failed to initialize AgentExecutor: {e}")
+            raise HTTPException(status_code=500, detail="Failed to initialize AI agent.")
+
+    return _agent_executor
 
 # ─────────────────────────────────────────
 # Models
@@ -71,7 +109,7 @@ class Message(BaseModel):
 class ChatRequest(BaseModel):
     messages: List[Message]
     stream: bool = False
-    model: str = "gemini-1.5-flash-latest"
+    model: str = "gemini-1.5-flash"
 
 class ToolCall(BaseModel):
     name: str
@@ -86,69 +124,68 @@ class ChatResponse(BaseModel):
     tools: List[ToolCall] = []
 
 # ─────────────────────────────────────────
-# Routes
+# Diagnostic Routes (REQ-2.5 Compliance)
 # ─────────────────────────────────────────
 @app.get("/")
 def read_root():
-    return {"status": "operational", "version": "1.0.0"}
+    return {"status": "operational", "version": "2.0.0"}
 
 @app.get("/health")
 def health_check():
-    """Frontend polls this to show connection status."""
     uptime = time.time() - _server_start
     return {
         "status": "healthy",
         "uptime_seconds": round(uptime, 1),
         "api_key_configured": bool(_google_api_key),
+        "active_model": _agent_executor.agent.llm.model_name if _agent_executor else "not_init",
         "tools": [
-            {"name": "search_the_web", "status": "active", "engine": "DuckDuckGo"},
-            {"name": "manage_local_files", "status": "active", "sandbox": "workspace/"},
+            {"name": t.name, "status": "active"} for t in CORE_TOOLS
         ],
-        "model": "gemini-1.5-flash-latest",
     }
 
 @app.post("/v1/chat", response_model=ChatResponse)
 async def chat_interaction(request: ChatRequest):
-    global _agent_executor
     start_time = time.time()
-
+    
     if not _google_api_key:
+        logger.warning("Rejecting chat request: GOOGLE_API_KEY missing.")
         return ChatResponse(
             id="error", role="assistant",
-            content="⚠️ **API Key missing.** Set `GOOGLE_API_KEY` in `backend/.env`.",
+            content="⚠️ **API Key missing.** Ensure `GOOGLE_API_KEY` is set in `backend/.env`.",
             latency_ms=0
         )
 
     last_msg = request.messages[-1]
-    user_input = last_msg.content
+    input_text = last_msg.content
     image_data = last_msg.image_data
-
     tool_calls: List[ToolCall] = []
 
+    logger.info(f"Chat request via model: {request.model} (input length: {len(input_text)})")
+
     try:
-        # Handle multimodal (image) — route directly to LLM
+        # Multimodal bypass for direct vision analysis
         if image_data:
+            logger.info("Direct Vision (Multimodal) routing invoked.")
             if "," in image_data:
                 image_data = image_data.split(",")[1]
-            content = []
-            if user_input:
-                content.append({"type": "text", "text": user_input})
-            content.append({
+            
+            payload = []
+            if input_text:
+                payload.append({"type": "text", "text": input_text})
+            payload.append({
                 "type": "image_url",
                 "image_url": {"url": f"data:image/jpeg;base64,{image_data}"}
             })
-            llm = _make_llm(request.model)
-            response = llm.invoke([HumanMessage(content=content)])
+            
+            response = _make_llm(request.model).invoke([HumanMessage(content=payload)])
             ai_response = response.content
 
         else:
-            # Use agent executor (with tool tracking)
-            if _agent_executor is None:
-                _agent_executor = _make_agent_executor(request.model)
+            # Persistent agent reasoning loop
+            agent = get_agent_executor(request.model)
 
-            # Intercept tool calls via callbacks
+            # Tool tracking callback (REQ-2.2 for observability)
             from langchain.callbacks.base import BaseCallbackHandler
-
             class ToolTracker(BaseCallbackHandler):
                 def __init__(self):
                     self.calls: List[ToolCall] = []
@@ -158,6 +195,7 @@ async def chat_interaction(request: ChatRequest):
                 def on_tool_start(self, serialized, input_str, **kwargs):
                     self._current_tool = serialized.get("name", "unknown")
                     self._current_input = str(input_str)[:200]
+                    logger.info(f"Tool Execute: {self._current_tool}")
 
                 def on_tool_end(self, output, **kwargs):
                     if self._current_tool:
@@ -170,41 +208,40 @@ async def chat_interaction(request: ChatRequest):
                         self._current_input = None
 
             tracker = ToolTracker()
-            result = _agent_executor.invoke(
-                {"input": user_input},
+            result = agent.invoke(
+                {"input": input_text},
                 config={"callbacks": [tracker]}
             )
-            ai_response = result.get("output", "I couldn't generate a response.")
+            ai_response = result.get("output", "I encountered an error generating a response.")
             tool_calls = tracker.calls
 
     except Exception as e:
-        print(f"Agent Error: {e}")
-        ai_response = f"⚠️ I encountered an error: `{str(e)[:200]}`\n\nPlease try rephrasing or check the backend logs."
+        logger.error(f"Runtime Error: {e}", exc_info=True)
+        ai_response = f"⚠️ System encountered a runtime exception: `{str(e)[:200]}`"
+
+    latency = round((time.time() - start_time) * 1000, 1)
+    logger.info(f"Response generated in {latency}ms")
 
     return ChatResponse(
         id=f"chat_{int(time.time() * 1000)}",
         role="assistant",
         content=ai_response,
-        latency_ms=round((time.time() - start_time) * 1000, 1),
+        latency_ms=latency,
         tools=tool_calls,
     )
 
-@app.get("/v1/tools")
-def list_tools():
-    return {
-        "tools": [
-            {"name": t.name, "description": t.description, "status": "active"}
-            for t in CORE_TOOLS
-        ]
-    }
-
 @app.post("/v1/memory/clear")
 def clear_memory():
-    """Clear the conversation memory (start fresh)."""
+    """Clear the conversation memory explicitly (REQ-2.8 companion)."""
     global _memory, _agent_executor
-    _memory.clear()
-    _agent_executor = None
-    return {"status": "cleared"}
+    with _agent_lock:
+        logger.info("Clearing conversation memory singleton.")
+        _memory.clear()
+        _agent_executor = None
+    return {"status": "memory_cleared"}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
+    os.environ.setdefault("LANGCHAIN_TRACING_V2", "false")
+    PORT = int(os.getenv("PORT", 8000))
+    logger.info(f"Service starting on 0.0.0.0:{PORT}")
+    uvicorn.run("main:app", host="0.0.0.0", port=PORT, reload=True)

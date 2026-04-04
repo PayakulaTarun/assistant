@@ -1,45 +1,26 @@
-# State — Personal AI Operator v1.0
+# State — Personal AI Operator v2.0 (The RALPH Milestone)
 
 ## Current Position
-**Milestone:** 1 — Production-Ready MVP  
-**Current Phase:** Complete ✅  
-**Status:** All 6 phases shipped
+**Milestone:** 2 — Refactor & Security Hardening
+**Current Phase:** 1 (Backend Hardening)
+**Status:** Initializing execution
 
-## Completed Phases
-- ✅ Phase 1 — UI Polish & Markdown Rendering
-- ✅ Phase 2 — Real Tool System & Tool Visibility
-- ✅ Phase 3 — Conversation Persistence
-- ✅ Phase 4 — Backend Reliability & Connection Status
-- ✅ Phase 5 — Mobile Responsive & UX Polish
-- ✅ Phase 6 — Settings, Docs & Final Polish
+## Completed Phases (Milestone 1 — Archive)
+- ✅ Phase 1: Markdown + Typing Dot UI
+- ✅ Phase 2: Web Search Tooling (DDG)
+- ✅ Phase 3: localStorage Persistence
+- ✅ Phase 4: Health Check & Retry API
+- ✅ Phase 5: Mobile Response & UX
+- ✅ Phase 6: Settings Panel & Environment
 
 ## Active Decisions
-- `react-markdown` + `rehype-highlight` for markdown
-- DuckDuckGo via `duckduckgo-search` (no API key)
-- localStorage for conversation persistence
-- Framer-motion for all animations
-- TailwindCSS v4 `@utility` for custom component classes
-- LangChain callbacks for tool tracking
+- Splitting `App.jsx` into smaller functional components to reduce cognitive load (M2.1)
+- Shifting `manage_local_files` path management from `os.path.basename` to `Path.is_relative_to` for security (M2.2)
+- Centralizing model configuration in `_make_agent_executor` singleton with model mapping (M2.3)
+- Introducing structured `logging` instead of `print()` statements (M2.5)
 
-## Shipped Features
-- Markdown + syntax highlighting in AI responses
-- Tool call cards (collapsible, shows input/output)
-- Animated bouncing typing indicator
-- Copy-to-clipboard on all messages
-- Message timestamps
-- Conversation history with localStorage
-- Auto-titled conversations
-- New-conversation flow with sidebar history
-- Delete conversations
-- Settings slide-over panel
-- Health endpoint + live connection badge
-- Auto-retry with exponential backoff
-- Collapsible sidebar (hamburger)
-- Scroll-to-bottom button
-- Cmd/Ctrl+K keyboard shortcut
-- Auto-growing textarea
-- Mobile/tablet responsive layout
+## Blockers
+- (none)
 
 ## Session Log
-- 2026-04-04: Project initialized, GSD set up, git repo created
-- 2026-04-04: All 6 phases executed, v1.0 shipped to main
+- 2026-04-04: Mapping codebase completed, M2 initialized with 3 refactor phases.

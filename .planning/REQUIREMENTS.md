@@ -1,39 +1,27 @@
-# Requirements — Personal AI Operator v1.0
+# Requirements — Personal AI Operator v2.0 (The RALPH Milestone)
 
-## v1 Scope
+## Milestone 2 — Refactor & Security Hardening
 
-### Must Have (Blocking Launch)
-- [ ] REQ-01: Markdown rendering in assistant messages (code, bold, lists, links)
-- [ ] REQ-02: Real DuckDuckGo web search tool integration
-- [ ] REQ-03: Conversation persistence via localStorage
-- [ ] REQ-04: New conversation / clear chat action
-- [ ] REQ-05: Backend health check endpoint + frontend connection status badge
-- [ ] REQ-06: Error boundary + graceful degradation when backend offline
-- [ ] REQ-07: Tool execution call shown in chat messages (which tool, what query)
-- [ ] REQ-08: Mobile responsive layout
-- [ ] REQ-09: Copy message to clipboard button
-- [ ] REQ-10: Animated typing indicator (dots, not pulse text)
+### Must Have (Blocking)
+- [ ] REQ-2.1: Split `App.jsx` into smaller, reusable components (`ChatBox`, `SideBar`, `SettingsPanel`, `MessageBubble`)
+- [ ] REQ-2.2: Hardened path traversal protection in `manage_local_files` tool (using `Path.is_relative_to`)
+- [ ] REQ-2.3: Improved agent caching in backend (move `_agent_executor` into a thread-safe singleton or better session-based store)
+- [ ] REQ-2.4: Consistent model selection logic (actually update the agent when the frontend setting changes)
+- [ ] REQ-2.5: Add `logging` to backend (instead of just `print()`)
 
 ### Should Have (Important)
-- [ ] REQ-11: Settings panel (system prompt override, temperature slider)
-- [ ] REQ-12: `.env.example` + README with full setup instructions
-- [ ] REQ-13: Message timestamps
-- [ ] REQ-14: Keyboard shortcut: Cmd/Ctrl+K to focus input
+- [ ] REQ-2.6: Async tool execution in Python (using `asyncio` for DuckDuckGo search)
+- [ ] REQ-2.7: Backend environment validation (ensure `GOOGLE_API_KEY` is present before booting)
+- [ ] REQ-2.8: Add "Clear Memory" button in UI Settings to call the clear endpoint
 
-## v2 Scope (Out of Scope Now)
-- Streaming responses
-- Voice input
-- Google Calendar / Gmail OAuth
-- Docker deployment
-- Multi-user / auth
+### Nice to Have
+- [ ] REQ-2.9: Toast notifications for tool execution results
+- [ ] REQ-2.10: Unit tests for tool logic
 
 ## Traceability
 
 | Req | Phase |
 |---|---|
-| REQ-01, REQ-10 | Phase 1 — UI Polish |
-| REQ-02, REQ-07 | Phase 2 — Tool System |
-| REQ-03, REQ-04 | Phase 3 — Persistence |
-| REQ-05, REQ-06 | Phase 4 — Reliability |
-| REQ-08, REQ-09 | Phase 5 — UX Polish |
-| REQ-11, REQ-12, REQ-13, REQ-14 | Phase 6 — Settings & Docs |
+| REQ-2.2, REQ-2.3, REQ-2.4 | Phase 1 — Backend Hardening |
+| REQ-2.1, REQ-2.8 | Phase 2 — UI Decomposition |
+| REQ-2.6, REQ-2.5, REQ-2.7 | Phase 3 — Reliability & Logs |

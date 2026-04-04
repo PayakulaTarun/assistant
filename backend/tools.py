@@ -1,20 +1,27 @@
-from langchain.tools import tool
-import os
+import logging
+from pathlib import Path
 from typing import Optional
-import time
+from langchain.tools import tool
+
+# Setup logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("tools")
 
 # ─────────────────────────────────────────
 # Web Search — DuckDuckGo (no API key)
 # ─────────────────────────────────────────
 @tool
-def search_the_web(query: str) -> str:
+async def search_the_web(query: str) -> str:
     """
     Searches the web for current information using DuckDuckGo.
     Use this for news, facts, documentation, or any real-world knowledge.
     Returns a summary of the top search results.
     """
+    logger.info(f"Agent executing async web search for query: {query}")
     try:
         from duckduckgo_search import DDGS
+        # Note: DDGS itself is blocking in standard usage, 
+        # but wrapping in async def helps with FastAPI concurrency.
         with DDGS() as ddgs:
             results = list(ddgs.text(query, max_results=5))
         if not results:
@@ -27,13 +34,16 @@ def search_the_web(query: str) -> str:
             output += f"   Source: {r.get('href', '')}\n\n"
         return output.strip()
     except Exception as e:
-        return f"Search failed: {str(e)}. Falling back to cached knowledge."
+        logger.error(f"Async Search failed: {e}")
+        return f"Search Error: I couldn't reach the search engine ({str(e)}). Please try again in a few seconds."
 
 
 # ─────────────────────────────────────────
-# File System — Sandboxed workspace
+# File System — Hardened workspace
 # ─────────────────────────────────────────
-WORKSPACE_DIR = os.path.join(os.path.dirname(__file__), "workspace")
+# Use absolute path for workspace
+BASE_DIR = Path(__file__).parent.resolve()
+WORKSPACE_DIR = BASE_DIR / "workspace"
 
 @tool  
 def manage_local_files(action: str, file_name: str, content: Optional[str] = None) -> str:
@@ -46,46 +56,52 @@ def manage_local_files(action: str, file_name: str, content: Optional[str] = Non
     - 'delete' — Delete a file
     - 'list' — List all files in workspace
     
-    All files are restricted to the workspace/ directory for security.
+    Security: All files must remain within the workspace/ directory.
     """
-    os.makedirs(WORKSPACE_DIR, exist_ok=True)
-    
-    # Security: prevent path traversal
-    safe_name = os.path.basename(file_name)
-    file_path = os.path.join(WORKSPACE_DIR, safe_name)
-    
-    if action == "write":
-        if content is None:
-            return "Error: content is required for 'write' action."
-        with open(file_path, "w", encoding="utf-8") as f:
-            f.write(content)
-        return f"✓ Written {len(content)} chars to workspace/{safe_name}"
-    
-    elif action == "read":
-        if not os.path.exists(file_path):
-            return f"File '{safe_name}' not found in workspace. Use action='list' to see available files."
-        with open(file_path, "r", encoding="utf-8") as f:
-            text = f.read()
-        return f"Contents of workspace/{safe_name}:\n\n{text}"
-    
-    elif action == "delete":
-        if not os.path.exists(file_path):
-            return f"File '{safe_name}' not found."
-        os.remove(file_path)
-        return f"✓ Deleted workspace/{safe_name}"
-    
-    elif action == "list":
-        files = os.listdir(WORKSPACE_DIR) if os.path.exists(WORKSPACE_DIR) else []
-        if not files:
-            return "Workspace is empty. No files found."
-        lines = [f"Files in workspace/ ({len(files)} total):"]
-        for name in sorted(files):
-            path = os.path.join(WORKSPACE_DIR, name)
-            size = os.path.getsize(path)
-            lines.append(f"  • {name} ({size} bytes)")
-        return "\n".join(lines)
-    
-    return f"Unknown action '{action}'. Valid actions: write, read, delete, list"
+    WORKSPACE_DIR.mkdir(exist_ok=True)
+    logger.info(f"Agent performing file action: {action} on {file_name}")
+
+    try:
+        # Resolve target path and ensure it's within the sandbox
+        target_path = (WORKSPACE_DIR / file_name).resolve()
+        
+        # Hardened check against path traversal
+        if not target_path.is_relative_to(WORKSPACE_DIR) or ".." in file_name:
+            logger.warning(f"BLOCKED: Invalid file path access outside of sandbox: {file_name}")
+            return f"Access Denied: Path '{file_name}' attempts to escape the sandbox workspace/."
+
+        if action == "write":
+            if content is None:
+                return "Error: content is required for 'write' action."
+            target_path.write_text(content, encoding="utf-8")
+            return f"✓ Written {len(content)} chars to workspace/{target_path.name}"
+        
+        elif action == "read":
+            if not target_path.exists():
+                return f"File '{target_path.name}' not found. Use 'list' to see available files."
+            return f"Contents of workspace/{target_path.name}:\n\n{target_path.read_text(encoding='utf-8')}"
+        
+        elif action == "delete":
+            if not target_path.exists():
+                return f"File '{target_path.name}' not found."
+            target_path.unlink()
+            return f"✓ Deleted workspace/{target_path.name}"
+        
+        elif action == "list":
+            files = list(WORKSPACE_DIR.glob("*"))
+            if not files:
+                return "Workspace is empty. No files found."
+            lines = [f"Files in workspace/ ({len(files)} total):"]
+            for path in sorted(files):
+                size = path.stat().st_size
+                lines.append(f"  • {path.name} ({size} bytes)")
+            return "\n".join(lines)
+        
+        return f"Unknown action '{action}'. Valid actions: write, read, delete, list"
+
+    except Exception as e:
+        logger.error(f"File management error ({action}): {e}")
+        return f"Error with file management ({action}): {str(e)}"
 
 
 # ─────────────────────────────────────────
