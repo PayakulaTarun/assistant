@@ -1,5 +1,5 @@
 fastapi
-uvicorn
+uvicorn[standard]
 pydantic
 python-dotenv
 httpx
@@ -8,5 +8,5 @@ langchain-google-genai
 google-generativeai
 langchain-community
 chromadb
-uvloop
 langchainhub
+duckduckgo-search
