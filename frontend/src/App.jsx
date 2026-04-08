@@ -83,7 +83,7 @@ function App() {
   useEffect(() => {
     const check = async () => {
       try {
-        const r = await fetch('http://localhost:8000/health', { signal: AbortSignal.timeout(3000) });
+        const r = await fetch('/api/health', { signal: AbortSignal.timeout(3000) });
         setConnStatus(r.ok ? 'connected' : 'offline');
       } catch {
         setConnStatus('offline');
@@ -180,7 +180,7 @@ function App() {
     setIsTyping(true);
 
     try {
-      const resp = await fetch('http://localhost:8000/v1/chat', {
+      const resp = await fetch('/api/v1/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
