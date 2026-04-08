@@ -161,3 +161,4 @@ Open the ⚙️ settings panel to configure:
 ## 📄 License
 
 MIT
+# assistant

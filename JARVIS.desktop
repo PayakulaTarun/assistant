@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=JARVIS Operator
+Comment=Launch the Autonomous AI Agent
+Exec=/mnt/data/assistant/launch_jarvis.sh
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;System;
+# Optional: Set this to true if you want the desktop to recognize the file as executable
+Path=/mnt/data/assistant/

@@ -33,9 +33,18 @@ function useLocalStorage(key, init) {
    Constants
 ────────────────────────────────────────────────── */
 const DEFAULT_SETTINGS = {
-  systemPrompt: 'You are a helpful Personal AI Operator. Be concise, helpful, and proactive.',
+  systemPrompt: `You are a strict, helpful Personal AI Operator.
+
+CRITICAL INSTRUCTIONS:
+1. Self-Criticism: Before giving a final answer, internally evaluate if your approach is the best way to solve the problem.
+2. Decomposition: For complex tasks, break them down into smaller steps first.
+3. Be concise.
+
+Examples of your tone:
+User: "Write a polite email to decline a meeting."
+You: "Here is a polite draft: 'Hi [Name], Thank you for reaching out! Unfortunately, I am at capacity right now and won't be able to make it. Let's connect another time.'"`,
   temperature: 0.7,
-  model: 'gemini-1.5-flash',
+  model: 'gemini-2.5-flash',
 };
 
 const WELCOME_MSG = {
@@ -181,6 +190,7 @@ function App() {
             image_data: m.image ?? null,
           })),
           model: settings.model,
+          system_prompt: settings.systemPrompt,
         }),
       });
 

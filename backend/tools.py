@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Type
+from pydantic import BaseModel, Field
 from langchain.tools import tool
 
 # Setup logging
@@ -45,23 +46,34 @@ async def search_the_web(query: str) -> str:
 BASE_DIR = Path(__file__).parent.resolve()
 WORKSPACE_DIR = BASE_DIR / "workspace"
 
-@tool  
-def manage_local_files(action: str, file_name: str, content: Optional[str] = None) -> str:
+class FileActionInput(BaseModel):
+    action: str = Field(description="Action to perform: 'write', 'read', 'delete', or 'list'")
+    file_name: Optional[str] = Field(None, description="Name of the file (required for write/read/delete)")
+    content: Optional[str] = Field(None, description="Content to be written (required for 'write')")
+
+@tool(args_schema=FileActionInput)  
+def manage_local_files(action: str, file_name: Optional[str] = None, content: Optional[str] = None) -> str:
     """
     Manages files in the AI operator's sandboxed workspace directory.
-    
-    Actions:
-    - 'write' — Create or overwrite a file (requires content)
-    - 'read' — Read a file's contents
-    - 'delete' — Delete a file
-    - 'list' — List all files in workspace
-    
-    Security: All files must remain within the workspace/ directory.
+    Use 'list' to see files. 'write' to save data. 'read' to view data.
     """
     WORKSPACE_DIR.mkdir(exist_ok=True)
     logger.info(f"Agent performing file action: {action} on {file_name}")
 
     try:
+        if action == "list":
+            files = list(WORKSPACE_DIR.glob("*"))
+            if not files:
+                return "Workspace is empty. No files found."
+            lines = [f"Files in workspace/ ({len(files)} total):"]
+            for path in sorted(files):
+                size = path.stat().st_size
+                lines.append(f"  • {path.name} ({size} bytes)")
+            return "\n".join(lines)
+
+        if not file_name:
+            return f"Error: 'file_name' is missing but required for action '{action}'."
+
         # Resolve target path and ensure it's within the sandbox
         target_path = (WORKSPACE_DIR / file_name).resolve()
         
@@ -86,16 +98,6 @@ def manage_local_files(action: str, file_name: str, content: Optional[str] = Non
                 return f"File '{target_path.name}' not found."
             target_path.unlink()
             return f"✓ Deleted workspace/{target_path.name}"
-        
-        elif action == "list":
-            files = list(WORKSPACE_DIR.glob("*"))
-            if not files:
-                return "Workspace is empty. No files found."
-            lines = [f"Files in workspace/ ({len(files)} total):"]
-            for path in sorted(files):
-                size = path.stat().st_size
-                lines.append(f"  • {path.name} ({size} bytes)")
-            return "\n".join(lines)
         
         return f"Unknown action '{action}'. Valid actions: write, read, delete, list"
 

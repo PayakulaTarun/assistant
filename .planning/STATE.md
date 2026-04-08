@@ -2,25 +2,27 @@
 
 ## Current Position
 **Milestone:** 2 — Refactor & Security Hardening
-**Current Phase:** 1 (Backend Hardening)
-**Status:** Initializing execution
+**Current Phase:** Complete ✅
+**Status:** All refactor goals shipped. 100% operational project.
 
-## Completed Phases (Milestone 1 — Archive)
-- ✅ Phase 1: Markdown + Typing Dot UI
-- ✅ Phase 2: Web Search Tooling (DDG)
-- ✅ Phase 3: localStorage Persistence
-- ✅ Phase 4: Health Check & Retry API
-- ✅ Phase 5: Mobile Response & UX
-- ✅ Phase 6: Settings Panel & Environment
+## Completed Phases (Milestone 2)
+- ✅ Phase 1: Backend Hardening (Thread-safe singleton, logging, security)
+- ✅ Phase 2: UI Decomposition (6+ small components, spring animations)
+- ✅ Phase 3: Performance (Async tools, better error boundaries)
 
 ## Active Decisions
-- Splitting `App.jsx` into smaller functional components to reduce cognitive load (M2.1)
-- Shifting `manage_local_files` path management from `os.path.basename` to `Path.is_relative_to` for security (M2.2)
-- Centralizing model configuration in `_make_agent_executor` singleton with model mapping (M2.3)
-- Introducing structured `logging` instead of `print()` statements (M2.5)
+- All components now reside in `frontend/src/components/`.
+- Backend uses `Path.is_relative_to` for strict sandbox enforcement.
+- GSD project mapping provided in `.planning/codebase/`.
+- Persistence transitioned to version `v2` to avoid old configuration conflicts.
 
-## Blockers
-- (none)
+## Shipped Features (v2.0)
+- **Modular Component Architecture**: No more monolithic files.
+- **Async Execution**: Better I/O handling for search.
+- **Deep Memory Reset**: On-demand agent memory clearing from UI.
+- **Spring-Responsive UI**: Premium feeling with `stiffness: 350`.
+- **Backend Logging**: Production-ready logging for all tool/agent events.
 
 ## Session Log
-- 2026-04-04: Mapping codebase completed, M2 initialized with 3 refactor phases.
+- 2026-04-04: Mapping codebase complete.
+- 2026-04-04: M2 phases completed, 100% functional refactor.

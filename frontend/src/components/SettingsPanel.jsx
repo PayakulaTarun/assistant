@@ -112,10 +112,10 @@ export function SettingsPanel({ open, onClose, settings, onSave }) {
                   onChange={e => update('model', e.target.value)}
                   className="w-full glass-input text-sm p-4 rounded-xl bg-dark-bg/60 cursor-pointer font-bold border-dark-border/60 hover:border-primary-500/30 transition-all"
                 >
-                  <option value="gemini-1.5-flash">Gemini 1.5 Flash (Performance)</option>
-                  <option value="gemini-1.5-pro">Gemini 1.5 Pro (Reasoning)</option>
-                  <option value="gemini-2.0-flash">Gemini 2.0 Flash (Next-Gen)</option>
-                  <option value="gemini-2.0-pro-exp-02-05">Gemini 2.0 Pro Exp (Experimental)</option>
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash (Performance)</option>
+                  <option value="gemini-2.5-pro">Gemini 2.5 Pro (Reasoning)</option>
+                  <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (Next-Gen)</option>
+                  <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite</option>
                 </select>
               </section>
 
